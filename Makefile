@@ -2,6 +2,11 @@ PLATFORM ?= PLATFORM_DESKTOP
 BUILD_MODE ?= DEBUG
 DEFINES = -D _DEFAULT_SOURCE -D RAYLIB_BUILD_MODE=$(BUILD_MODE) -D $(PLATFORM)
 PLATFORM_OS ?= $(shell uname)
+APP_NAME ?= BVHView
+ICON_SOURCE ?= bvhview.ico
+MACOS_APP_BUNDLE ?= $(APP_NAME).app
+MACOS_INSTALL_DIR ?= $(HOME)/Applications
+MACOS_SIGN_IDENTITY ?= -
 
 ifeq ($(PLATFORM),PLATFORM_DESKTOP)
     
@@ -12,6 +17,7 @@ ifeq ($(PLATFORM),PLATFORM_DESKTOP)
         RAYLIB_DIR = ~/raylib
         INCLUDE_DIR = -I ./ -I $(RAYLIB_DIR)/raylib/src -I $(RAYLIB_DIR)/raygui/src
         LIBRARY_DIR = -L $(RAYLIB_DIR)/raylib/src
+        APP_CFLAGS = -D_DEFAULT_SOURCE -DPLATFORM_DESKTOP -Wall -D NDEBUG -O3 $(INCLUDE_DIR) $(LIBRARY_DIR)
         ifeq ($(BUILD_MODE),RELEASE)
             CFLAGS = -D_DEFAULT_SOURCE -DPLATFORM_DESKTOP -Wall -D NDEBUG -O3 $(INCLUDE_DIR) $(LIBRARY_DIR)
         else
@@ -62,6 +68,7 @@ ifeq ($(PLATFORM),PLATFORM_WEB)
 endif
 
 .PHONY: all
+.PHONY: macos-app macos-install macos-sign macos-clean
 
 all: bvhview
 
@@ -69,5 +76,33 @@ bvhview: bvhview.c
 	$(CC) -o $@$(EXT) bvhview.c $(CFLAGS) $(LIBS) 
 
 clean:
-	rm bvhview$(EXT)
+	rm -f bvhview$(EXT)
 
+ifneq ($(PLATFORM_OS),Darwin)
+
+macos-app macos-install macos-sign:
+	$(error macOS app bundle targets require PLATFORM_OS=Darwin)
+
+else
+
+macos-app: bvhview.c macos/Info.plist $(ICON_SOURCE)
+	@rm -rf "$(MACOS_APP_BUNDLE)"
+	@mkdir -p "$(MACOS_APP_BUNDLE)/Contents/MacOS" "$(MACOS_APP_BUNDLE)/Contents/Resources"
+	$(CC) -o "$(MACOS_APP_BUNDLE)/Contents/MacOS/$(APP_NAME)" bvhview.c $(APP_CFLAGS) $(LIBS)
+	@cp macos/Info.plist "$(MACOS_APP_BUNDLE)/Contents/Info.plist"
+	@magick "$(ICON_SOURCE)[5]" "$(MACOS_APP_BUNDLE)/Contents/Resources/$(APP_NAME).png"
+	@TMPDIR=/private/tmp sips -s format icns "$(MACOS_APP_BUNDLE)/Contents/Resources/$(APP_NAME).png" --out "$(MACOS_APP_BUNDLE)/Contents/Resources/$(APP_NAME).icns"
+	@rm -f "$(MACOS_APP_BUNDLE)/Contents/Resources/$(APP_NAME).png"
+
+macos-install: macos-app
+	@mkdir -p "$(MACOS_INSTALL_DIR)"
+	@rm -rf "$(MACOS_INSTALL_DIR)/$(MACOS_APP_BUNDLE)"
+	@cp -R "$(MACOS_APP_BUNDLE)" "$(MACOS_INSTALL_DIR)/"
+
+macos-sign: macos-app
+	codesign --force --deep --sign "$(MACOS_SIGN_IDENTITY)" "$(MACOS_APP_BUNDLE)"
+
+endif
+
+macos-clean:
+	rm -rf "$(MACOS_APP_BUNDLE)"

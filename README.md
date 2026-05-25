@@ -38,9 +38,15 @@ Download [raygui](https://github.com/raysan5/raygui) into `~/raylib/raygui`.
 
 Build raylib by going to `~/raylib/raylib/src` and running `make PLATFORM=PLATFORM_DESKTOP`.
 
-Download this repo and run `make PLATFORM_OS=Darwin` in the main directory to build `bvhview`.
+Download this repo and run `make` in the main directory to build `bvhview`.
 
-To build a release version with optimizations enabled run `make BUILD_MODE=RELEASE PLATFORM_OS=Darwin` in the main directory instead.
+To build a release version with optimizations enabled run `make BUILD_MODE=RELEASE` in the main directory instead.
+
+To build a normal macOS app bundle, run `make macos-app`. This creates `BVHView.app` in the repo using the existing `bvhview.ico` as the app icon.
+
+To install the app bundle for the current user, run `make macos-install`. This copies `BVHView.app` to `~/Applications/BVHView.app`.
+
+For local distribution testing, run `make macos-sign` to ad-hoc sign the app bundle. To sign with a Developer ID certificate, pass `MACOS_SIGN_IDENTITY`, for example `make macos-sign MACOS_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"`. Notarized public distribution still requires Apple Developer credentials and Apple's notarization flow.
 
 ## Linux
 
