@@ -46,6 +46,8 @@ To build a normal macOS app bundle, run `make macos-app`. This creates `BVHView.
 
 To install the app bundle for the current user, run `make macos-install`. This copies `BVHView.app` to `~/Applications/BVHView.app`.
 
+To build the app bundle with the interactive Quick Look extension for `.bvh` files, run `make macos-quicklook`. This requires a web build of raylib at `~/raylib/raylib/src/libraylib.web.a`.
+
 For local distribution testing, run `make macos-sign` to ad-hoc sign the app bundle. To sign with a Developer ID certificate, pass `MACOS_SIGN_IDENTITY`, for example `make macos-sign MACOS_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"`. Notarized public distribution still requires Apple Developer credentials and Apple's notarization flow.
 
 ## Linux

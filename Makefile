@@ -1,4 +1,5 @@
 PLATFORM ?= PLATFORM_DESKTOP
+.DEFAULT_GOAL := all
 BUILD_MODE ?= DEBUG
 DEFINES = -D _DEFAULT_SOURCE -D RAYLIB_BUILD_MODE=$(BUILD_MODE) -D $(PLATFORM)
 PLATFORM_OS ?= $(shell uname)
@@ -7,6 +8,10 @@ ICON_SOURCE ?= bvhview.ico
 MACOS_APP_BUNDLE ?= $(APP_NAME).app
 MACOS_INSTALL_DIR ?= $(HOME)/Applications
 MACOS_SIGN_IDENTITY ?= -
+
+ifeq ($(PLATFORM_OS),Darwin)
+include macos/quicklook.mk
+endif
 
 ifeq ($(PLATFORM),PLATFORM_DESKTOP)
     
@@ -80,7 +85,7 @@ clean:
 
 ifneq ($(PLATFORM_OS),Darwin)
 
-macos-app macos-install macos-sign:
+macos-app macos-install macos-sign macos-quicklook:
 	$(error macOS app bundle targets require PLATFORM_OS=Darwin)
 
 else
@@ -94,15 +99,16 @@ macos-app: bvhview.c macos/Info.plist $(ICON_SOURCE)
 	@TMPDIR=/private/tmp sips -s format icns "$(MACOS_APP_BUNDLE)/Contents/Resources/$(APP_NAME).png" --out "$(MACOS_APP_BUNDLE)/Contents/Resources/$(APP_NAME).icns"
 	@rm -f "$(MACOS_APP_BUNDLE)/Contents/Resources/$(APP_NAME).png"
 
-macos-install: macos-app
+macos-install: macos-sign
 	@mkdir -p "$(MACOS_INSTALL_DIR)"
 	@rm -rf "$(MACOS_INSTALL_DIR)/$(MACOS_APP_BUNDLE)"
 	@cp -R "$(MACOS_APP_BUNDLE)" "$(MACOS_INSTALL_DIR)/"
 
-macos-sign: macos-app
-	codesign --force --deep --sign "$(MACOS_SIGN_IDENTITY)" "$(MACOS_APP_BUNDLE)"
+macos-sign: macos-quicklook
+	codesign --force --sign "$(MACOS_SIGN_IDENTITY)" --entitlements macos/QuickLook/Entitlements.plist "$(MACOS_APP_BUNDLE)/Contents/PlugIns/$(MACOS_QUICKLOOK_NAME).appex"
+	codesign --force --sign "$(MACOS_SIGN_IDENTITY)" --entitlements macos/Entitlements.plist "$(MACOS_APP_BUNDLE)"
 
 endif
 
 macos-clean:
-	rm -rf "$(MACOS_APP_BUNDLE)"
+	rm -rf "$(MACOS_APP_BUNDLE)" "$(MACOS_BUILD_DIR)"

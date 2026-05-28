@@ -6,6 +6,7 @@ bvhview.wasm
 bvhview.zip
 BVHView.app
 *.dSYM/
+macos/build/
 examples/*
 *.log
 *__pycache__*

@@ -3802,6 +3802,46 @@ typedef struct {
 
 } ApplicationState;
 
+static bool ApplicationLoadBVHFile(ApplicationState* app, const char* path)
+{
+    int prevBvhCount = app->characterData.count;
+
+    if (CharacterDataLoadFromFile(&app->characterData, path, app->errMsg, 512))
+    {
+        app->characterData.active = app->characterData.count - 1;
+    }
+
+    if (app->characterData.count > prevBvhCount)
+    {
+        CapsuleDataUpdateForCharacters(&app->capsuleData, &app->characterData);
+        ScrubberSettingsRecomputeLimits(&app->scrubberSettings, &app->characterData);
+        ScrubberSettingsInitMaxs(&app->scrubberSettings, &app->characterData);
+
+        char windowTitle[512];
+        snprintf(windowTitle, 512, "%s - BVHView", app->characterData.filePaths[app->characterData.active]);
+        SetWindowTitle(windowTitle);
+
+        return true;
+    }
+
+    return false;
+}
+
+#if defined(PLATFORM_WEB)
+static ApplicationState* globalWebApp = NULL;
+
+EMSCRIPTEN_KEEPALIVE
+int BVHViewLoadFile(const char* path)
+{
+    if (globalWebApp == NULL || path == NULL)
+    {
+        return 0;
+    }
+
+    return ApplicationLoadBVHFile(globalWebApp, path) ? 1 : 0;
+}
+#endif
+
 // Update function - what is called to "tick" the application.
 static void ApplicationUpdate(void* voidApplicationState)
 {
@@ -3816,18 +3856,7 @@ static void ApplicationUpdate(void* voidApplicationState)
             char fileNameToLoad[512];
             snprintf(fileNameToLoad, 512, "%s/%s", app->fileDialogState.dirPathText, app->fileDialogState.fileNameText);
 
-            if (CharacterDataLoadFromFile(&app->characterData, fileNameToLoad, app->errMsg, 512))
-            {
-                app->characterData.active = app->characterData.count - 1;
-
-                CapsuleDataUpdateForCharacters(&app->capsuleData, &app->characterData);
-                ScrubberSettingsRecomputeLimits(&app->scrubberSettings, &app->characterData);
-                ScrubberSettingsInitMaxs(&app->scrubberSettings, &app->characterData);
-                
-                char windowTitle[512];
-                snprintf(windowTitle, 512, "%s - BVHView", app->characterData.filePaths[app->characterData.active]);
-                SetWindowTitle(windowTitle);
-            }
+            ApplicationLoadBVHFile(app, fileNameToLoad);
         }
         else
         {
@@ -3843,28 +3872,12 @@ static void ApplicationUpdate(void* voidApplicationState)
     {
         FilePathList droppedFiles = LoadDroppedFiles();
 
-        int prevBvhCount = app->characterData.count;
-
         for (int i = 0; i < droppedFiles.count; i++)
         {
-            if (CharacterDataLoadFromFile(&app->characterData, droppedFiles.paths[i], app->errMsg, 512))
-            {
-                app->characterData.active = app->characterData.count - 1;
-            }
+            ApplicationLoadBVHFile(app, droppedFiles.paths[i]);
         }
 
         UnloadDroppedFiles(droppedFiles);
-
-        if (app->characterData.count > prevBvhCount)
-        {
-            CapsuleDataUpdateForCharacters(&app->capsuleData, &app->characterData);
-            ScrubberSettingsRecomputeLimits(&app->scrubberSettings, &app->characterData);
-            ScrubberSettingsInitMaxs(&app->scrubberSettings, &app->characterData);
-
-            char windowTitle[512];
-            snprintf(windowTitle, 512, "%s - BVHView", app->characterData.filePaths[app->characterData.active]);
-            SetWindowTitle(windowTitle);
-        }
     }
 
     // Process Key Presses
@@ -4445,27 +4458,13 @@ int main(int argc, char** argv)
     {
         if (argv[i][0] == '-') { continue; }
 
-        CharacterDataLoadFromFile(&app.characterData, argv[i], app.errMsg, 512);
-    }
-
-    // If any characters loaded, update capsules and scrubber
-
-    if (app.characterData.count > 0)
-    {
-        app.characterData.active = app.characterData.count - 1;
-
-        CapsuleDataUpdateForCharacters(&app.capsuleData, &app.characterData);
-        ScrubberSettingsRecomputeLimits(&app.scrubberSettings, &app.characterData);
-        ScrubberSettingsInitMaxs(&app.scrubberSettings, &app.characterData);
-        
-        char windowTitle[512];
-        snprintf(windowTitle, 512, "%s - BVHView", app.characterData.filePaths[app.characterData.active]);
-        SetWindowTitle(windowTitle);
+        ApplicationLoadBVHFile(&app, argv[i]);
     }
 
     // Game Loop
 
 #if defined(PLATFORM_WEB)
+    globalWebApp = &app;
     emscripten_set_main_loop_arg(ApplicationUpdate, &app, 0, 1);
 #else
     while (!WindowShouldClose())
