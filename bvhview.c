@@ -563,8 +563,18 @@ typedef struct {
     Vector3 offset;
     bool track;
     int trackBone;
+    bool azimuthEdit;
+    bool altitudeEdit;
+    char azimuthText[32];
+    char altitudeText[32];
 
 } OrbitCamera;
+
+static inline void OrbitCameraSyncAngleText(OrbitCamera* camera)
+{
+    snprintf(camera->azimuthText, sizeof(camera->azimuthText), "%5.3f", camera->azimuth);
+    snprintf(camera->altitudeText, sizeof(camera->altitudeText), "%5.3f", camera->altitude);
+}
 
 static inline void OrbitCameraInit(OrbitCamera* camera, int argc, char** argv)
 {
@@ -581,6 +591,9 @@ static inline void OrbitCameraInit(OrbitCamera* camera, int argc, char** argv)
     camera->offset = ArgVector3(argc, argv, "cameraOffset", Vector3Zero());
     camera->track = ArgBool(argc, argv, "cameraTrack", true);
     camera->trackBone = ArgInt(argc, argv, "cameraTrackBone", 0);
+    camera->azimuthEdit = false;
+    camera->altitudeEdit = false;
+    OrbitCameraSyncAngleText(camera);
 }
 
 static inline void OrbitCameraUpdate(
@@ -3482,10 +3495,30 @@ static inline void GuiOrbitCamera(OrbitCamera* camera, CharacterData* characterD
     GuiLabel((Rectangle){ 30, 60, 150, 20 }, "Mouse Scroll - Zoom");
     GuiLabel((Rectangle){ 30, 80, 150, 20 }, TextFormat("Target: [% 5.3f % 5.3f % 5.3f]", camera->cam3d.target.x, camera->cam3d.target.y, camera->cam3d.target.z));
     GuiLabel((Rectangle){ 30, 100, 150, 20 }, TextFormat("Offset: [% 5.3f % 5.3f % 5.3f]", camera->offset.x, camera->offset.y, camera->offset.z));
-    GuiLabel((Rectangle){ 30, 120, 150, 20 }, TextFormat("Azimuth: %5.3f", camera->azimuth));
-    GuiLabel((Rectangle){ 30, 140, 150, 20 }, TextFormat("Altitude: %5.3f", camera->altitude));
+
+    if (!camera->azimuthEdit) { snprintf(camera->azimuthText, sizeof(camera->azimuthText), "%5.3f", camera->azimuth); }
+    if (!camera->altitudeEdit) { snprintf(camera->altitudeText, sizeof(camera->altitudeText), "%5.3f", camera->altitude); }
+
+    GuiLabel((Rectangle){ 30, 120, 65, 20 }, "Azimuth");
+    float azimuthValue = camera->azimuth;
+    if (GuiValueBoxFloat((Rectangle){ 100, 120, 80, 20 }, NULL, camera->azimuthText, &azimuthValue, camera->azimuthEdit))
+    {
+        camera->azimuthEdit = !camera->azimuthEdit;
+        if (!camera->azimuthEdit) { snprintf(camera->azimuthText, sizeof(camera->azimuthText), "%5.3f", azimuthValue); }
+    }
+    camera->azimuth = azimuthValue;
+
+    GuiLabel((Rectangle){ 30, 140, 65, 20 }, "Altitude");
+    float altitudeValue = camera->altitude;
+    if (GuiValueBoxFloat((Rectangle){ 100, 140, 80, 20 }, NULL, camera->altitudeText, &altitudeValue, camera->altitudeEdit))
+    {
+        camera->altitudeEdit = !camera->altitudeEdit;
+    }
+    camera->altitude = Clamp(altitudeValue, 0.0f, 0.4f * PI);
+    if (!camera->altitudeEdit) { snprintf(camera->altitudeText, sizeof(camera->altitudeText), "%5.3f", camera->altitude); }
+
     GuiLabel((Rectangle){ 30, 160, 150, 20 }, TextFormat("Distance: %5.3f", camera->distance));
-    
+
     if (GuiButton((Rectangle){ 30, 180, 100, 20 }, "Reset"))
     {
         camera->azimuth = ArgFloat(argc, argv, "cameraAzimuth", 0.0f);
@@ -3494,6 +3527,9 @@ static inline void GuiOrbitCamera(OrbitCamera* camera, CharacterData* characterD
         camera->offset = ArgVector3(argc, argv, "cameraOffset", Vector3Zero());
         camera->track = ArgBool(argc, argv, "cameraTrack", true);
         camera->trackBone = ArgInt(argc, argv, "cameraTrackBone", 0);
+        camera->azimuthEdit = false;
+        camera->altitudeEdit = false;
+        OrbitCameraSyncAngleText(camera);
     }
 
     if (characterData->count > 0)
