@@ -1426,7 +1426,10 @@ typedef struct {
     
     // Color of each character
     Color colors[CHARACTERS_MAX];
-    
+
+    // Visibility of each character
+    bool visible[CHARACTERS_MAX];
+
     // Opacity of each character
     float opacities[CHARACTERS_MAX];
     
@@ -1476,6 +1479,7 @@ static inline void CharacterDataInit(CharacterData* data, int argc, char** argv)
         data->scales[i] = 1.0f;
         data->names[i][0] = '\0';
         data->autoScales[i] = 1.0f;
+        data->visible[i] = true;
         data->opacities[i] = ArgFloat(argc, argv, "capsuleOpacity", 1.0f);
         data->radii[i] = ArgFloat(argc, argv, "maxCapsuleRadius", 0.04f);
         data->filePaths[i][0] = '\0';
@@ -1535,6 +1539,7 @@ static bool CharacterDataLoadFromFile(
 
         snprintf(data->names[data->count], 128, "%s", filename);
         data->scales[data->count] = 1.0f;
+        data->visible[data->count] = true;
 
         // Auto-Scaling and unit detection
 
@@ -3617,7 +3622,8 @@ static inline void GuiCharacterData(
         }
 
         bool bvhSelected = i == characterData->active;
-        GuiToggle((Rectangle){ 30, offsetHeight + 40 + i * 30, 140, 20 }, bvhNameShort, &bvhSelected);
+        GuiToggle((Rectangle){ 30, offsetHeight + 40 + i * 30, 20, 20 }, characterData->visible[i] ? "o" : "-", &characterData->visible[i]);
+        GuiToggle((Rectangle){ 55, offsetHeight + 40 + i * 30, 115, 20 }, bvhNameShort, &bvhSelected);
 
         if (bvhSelected && (characterData->active != i))
         {
@@ -3981,6 +3987,8 @@ static void ApplicationUpdate(void* voidApplicationState)
     CapsuleDataReset(&app->capsuleData);
     for (int i = 0; i < app->characterData.count; i++)
     {
+        if (!app->characterData.visible[i]) { continue; }
+
         CapsuleDataAppendFromTransformData(
             &app->capsuleData,
             &app->characterData.xformData[i],
@@ -4266,6 +4274,8 @@ static void ApplicationUpdate(void* voidApplicationState)
     {
         for (int i = 0; i < app->characterData.count; i++)
         {
+            if (!app->characterData.visible[i]) { continue; }
+
             DrawSkeleton(
                 &app->characterData.xformData[i],
                 app->renderSettings.drawEndSites,
@@ -4280,6 +4290,8 @@ static void ApplicationUpdate(void* voidApplicationState)
     {
         for (int i = 0; i < app->characterData.count; i++)
         {
+            if (!app->characterData.visible[i]) { continue; }
+
             DrawTransforms(&app->characterData.xformData[i]);
         }
     }
